@@ -2,12 +2,18 @@ const NEG = "border, frame, corner ornaments, outer stroke, padding, watermark, 
 const json = (status: number, error: string) => Response.json({ error }, { status });
 const FREE = " The free daily allowance resets at 00:00 UTC (07:00 in Vietnam).";
 
-export default async (req: Request) => {
+const handle = async (req: Request) => {
   const { CF_ACCOUNT_ID, CF_API_TOKEN, APP_PASSWORD } = process.env;
   if (!CF_ACCOUNT_ID || !CF_API_TOKEN || !APP_PASSWORD) return json(503, "Set CF_ACCOUNT_ID, CF_API_TOKEN and APP_PASSWORD in Netlify environment variables.");
   if (req.method !== "POST" || req.headers.get("x-app-key") !== encodeURIComponent(APP_PASSWORD)) return json(401, "Wrong app password.");
   const { task, prompt, images } = await req.json().catch(() => ({}));
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) return json(400, "Prompt must be 1-2000 characters.");
+
+  if (task === "ping") {
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/models/search?per_page=1`, { headers: { Authorization: `Bearer ${CF_API_TOKEN}` } }).catch(() => null);
+    if (!r) return json(502, "Cannot reach Cloudflare.");
+    return r.ok ? Response.json({ ok: true }) : json(r.status, `Cloudflare: invalid token or account ID (${r.status})`);
+  }
 
   const run = (model: string, body: BodyInit, type?: string) =>
     fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/${model}`, {
@@ -28,6 +34,12 @@ export default async (req: Request) => {
     const d = (await r.json()).result;
     return Response.json({ text: d?.choices?.[0]?.message?.content ?? d?.response ?? "" });
   }
+  if (task === "concepts") {
+    const r = await run("@cf/meta/llama-3.1-8b-instruct-fp8-fast", JSON.stringify({ max_tokens: 1300, temperature: 0.9, messages: [{ role: "user",
+      content: `You are an art director. Create ONE original, uncliched wall-art concept for: ${prompt}. No existing characters, franchises, artists, brands or real people. Reply with a JSON object only, all string values, keys: category, subcategory, title, subject, narrative, meaning, symbolism, storytelling, composition, palette, lighting, medium, texture, layers (foreground/midground/background), audience, positioning, originality, prompt (60-90 words), negative. Keep every value except prompt under 15 words.` }] }), "application/json");
+    if (!r.ok) return fail(r);
+    return Response.json({ text: (await r.json()).result?.response ?? "" });
+  }
   if (task !== "image") return json(400, "Unknown task.");
   const form = new FormData();
   form.append("prompt", `${prompt}. Full-bleed artwork, subjects well inside the frame. Avoid: ${NEG}.`);
@@ -40,4 +52,5 @@ export default async (req: Request) => {
   const bytes = Buffer.from(b64, "base64");
   return new Response(bytes, { headers: { "Content-Type": bytes[0] === 0xff ? "image/jpeg" : "image/png" } });
 };
+export default (req: Request) => handle(req).catch(() => json(502, "Cloudflare request failed. Try again."));
 export const config = { path: "/api/ai" };

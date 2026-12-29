@@ -34,3 +34,32 @@ test("decodes the Cloudflare image (mocked)", async () => {
   expect(r.headers.get("content-type")).toBe("image/jpeg");
   vi.unstubAllGlobals();
 });
+
+import { approval, parseConcept, novelty, pixelChecks } from "../src/lib";
+test("strict approval", () => {
+  const r = (s: number) => parseReport(JSON.stringify({ scores: Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, { s }])), risk: "NO_OBVIOUS_RISK_DETECTED" }));
+  expect(approval(r(60), false, true)).toBe("NOT_APPROVED");
+  expect(approval(r(90), false, false)).toBe("REVIEW_REQUIRED");
+  expect(approval(r(90), false, true)).toBe("READY_FOR_EXTERNAL_UPSCALING");
+  expect(approval(r(90), true, true)).toBe("UPLOAD_READY");
+});
+
+test("a FAIL layer blocks approval", () => {
+  const scores = Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, { s: 95 }]));
+  expect(approval(parseReport(JSON.stringify({ scores, layers: { trademark: { v: "FAIL" } } })), false, true)).toBe("NOT_APPROVED");
+});
+test("invalid Cloudflare token and network failure", async () => {
+  Object.assign(process.env, { CF_ACCOUNT_ID: "a", CF_API_TOKEN: "bad", APP_PASSWORD: "p" });
+  const req = () => new Request("http://x/api/ai", { method: "POST", headers: { "x-app-key": "p" }, body: JSON.stringify({ task: "ping", prompt: "ping" }) });
+  vi.stubGlobal("fetch", async () => new Response("", { status: 401 }));
+  expect((await ai(req())).status).toBe(401);
+  vi.stubGlobal("fetch", async () => { throw new Error("offline"); });
+  expect((await ai(req())).status).toBe(502);
+  vi.unstubAllGlobals();
+});
+test("concept, novelty and pixel checks", () => {
+  expect(parseConcept(JSON.stringify({ title: "A", prompt: "p".repeat(40) })).title).toBe("A");
+  expect(() => parseConcept('{"title":"A"}')).toThrow();
+  expect(novelty("golden river valley", ["golden river valley"])).toBe(0);
+  expect(pixelChecks(new Array(100).fill(10), 10).every(c => c.status === "CẦN KIỂM TRA")).toBe(true);
+});

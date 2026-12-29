@@ -14,3 +14,4 @@ button:hover:enabled,.file:hover{border-color:#3448c5;transform:translateY(-1px)
 ul{padding:0;list-style:none}.ok b{color:#16a34a}.bad b{color:#dc2626}.warn b,.warn{color:#b45309}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}article{border:1px solid #eaeaea;border-radius:10px;padding:12px;text-transform:none}progress{width:100%;accent-color:#3448c5}
 @media(max-width:950px){main{grid-template-columns:minmax(0,1fr)}section:not(.view),nav{position:static;max-height:none}}
+.wide{width:100%;margin-bottom:8px}details{margin:6px 0;border:1px solid #eaeaea;border-radius:8px;padding:8px}summary{cursor:pointer}
