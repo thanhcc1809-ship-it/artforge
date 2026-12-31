@@ -63,3 +63,10 @@ test("concept, novelty and pixel checks", () => {
   expect(novelty("golden river valley", ["golden river valley"])).toBe(0);
   expect(pixelChecks(new Array(100).fill(10), 10).every(c => c.status === "CẦN KIỂM TRA")).toBe(true);
 });
+
+import { risky, brief, TOPICS } from "../src/topics";
+test("IP word list and research seeds", () => {
+  expect(risky("A Pikachu on Route 66")).toEqual(["pikachu", "route 66"]);
+  expect(risky("a moth over a fire tower")).toEqual([]);
+  expect(brief(TOPICS[0], "", false, [])).toContain("Mothman night census");
+});

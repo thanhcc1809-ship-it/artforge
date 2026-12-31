@@ -1,6 +1,15 @@
-# ARTFORGE (core build, Cloudflare Workers AI)
-1. Cloudflare (Workers Free): copy the Account ID and create a Workers AI API token.
-2. `npm install && npm test`
-3. `npx netlify-cli login` then `npx netlify-cli deploy --build --prod`
-4. In Netlify environment variables set CF_ACCOUNT_ID, CF_API_TOKEN, APP_PASSWORD (long, random). Deploy again.
-Images are 1360 x 1904 drafts, below Displate's 2900 x 4060 minimum. Library stays in one browser.
+# ARTForge v8
+React + Vite, one Netlify Function, Cloudflare Workers AI.
+
+## Deploy (existing site)
+Upload `src`, `netlify`, `test`, `package.json`, `package-lock.json` into the `artforge/` folder of the GitHub repo and commit once.
+Environment variables are unchanged: CF_ACCOUNT_ID, CF_API_TOKEN, APP_PASSWORD (see .env.example).
+
+## Backup and recovery
+The library lives in this browser only (IndexedDB), not in the cloud.
+Use "Providers và Backup" > Backup thư viện regularly. Restore adds missing artworks and never overwrites.
+Delete moves to TRASH (status filter); "Xoá vĩnh viễn" there is irreversible.
+
+## Limits
+Automated checks are risk indicators, not copyright clearance or Displate approval.
+Masters are 1450 x 2030; Displate's minimum is 2900 x 4060 and it rejects manually enlarged images.
