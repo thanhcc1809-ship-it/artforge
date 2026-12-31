@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { inspect, plan, readJpeg, setDpi, parseReport, WEIGHTS, parseConcept, parseConcepts, extractModelText } from "../src/lib";
+import { inspect, plan, readJpeg, setDpi, parseReport, WEIGHTS } from "../src/lib";
 import ai from "../netlify/functions/ai";
 const jpg = (w: number, h: number) => new Uint8Array([0xff,0xd8,0xff,0xe0,0,16,0x4a,0x46,0x49,0x46,0,1,1,0,0,1,0,1,0,0,0xff,0xc0,0,17,8,h>>8,h&255,w>>8,w&255,3,1,17,0,2,17,1,3,17,1,0xff,0xd9]);
 const status = (b: Uint8Array, n: string) => inspect(b).find(c => c.name === n)!.status;
@@ -35,7 +35,7 @@ test("decodes the Cloudflare image (mocked)", async () => {
   vi.unstubAllGlobals();
 });
 
-import { approval, novelty, pixelChecks } from "../src/lib";
+import { approval, parseConcept, novelty, pixelChecks } from "../src/lib";
 test("strict approval", () => {
   const r = (s: number) => parseReport(JSON.stringify({ scores: Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, { s }])), risk: "NO_OBVIOUS_RISK_DETECTED" }));
   expect(approval(r(60), false, true)).toBe("NOT_APPROVED");
@@ -62,30 +62,4 @@ test("concept, novelty and pixel checks", () => {
   expect(() => parseConcept('{"title":"A"}')).toThrow();
   expect(novelty("golden river valley", ["golden river valley"])).toBe(0);
   expect(pixelChecks(new Array(100).fill(10), 10).every(c => c.status === "CẦN KIỂM TRA")).toBe(true);
-});
-
-
-test("concept parser accepts valid JSON strings and parsed provider objects", () => {
-  const c = { title: "The Quiet Engine", prompt: "A carefully composed original artwork ".repeat(3), headline: "STAY CURIOUS" };
-  expect(parseConcept(JSON.stringify(c)).title).toBe(c.title);
-  expect(parseConcept({ text: JSON.stringify(c) }).headline).toBe("STAY CURIOUS");
-  expect(extractModelText({ choices: [{ message: { content: "normalized text" } }] })).toBe("normalized text");
-});
-
-test("four concepts parser handles fenced JSON and validates count", () => {
-  const make = (n: number) => ({ title: `Concept ${n}`, prompt: `A unique art direction with deliberate composition and palette ${n}`.repeat(2) });
-  const raw = "```json\\n" + JSON.stringify({ concepts: [1,2,3,4].map(make) }) + "\\n```";
-  expect(parseConcepts(raw, 4)).toHaveLength(4);
-  expect(() => parseConcepts(JSON.stringify({ concepts: [make(1)] }), 4)).toThrow(/1 concepts; 4 are required/);
-});
-
-test("malformed concept payloads fail with actionable errors, not indexOf exceptions", () => {
-  expect(() => parseConcept({ text: { unexpected: true } })).toThrow();
-  expect(() => parseConcepts("not JSON", 4)).toThrow(/valid JSON|list of concepts/);
-});
-
-test("evaluation parser accepts structured provider envelopes", () => {
-  const scores = Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, { s: 80, why: "coherent", fix: "none" }]));
-  const report = { scores, risk: "NO_OBVIOUS_RISK_DETECTED", layers: {} };
-  expect(parseReport({ content: JSON.stringify(report) }).overall).toBe(80);
 });

@@ -13,7 +13,3 @@ Delete moves to TRASH (status filter); "Xoá vĩnh viễn" there is irreversible
 ## Limits
 Automated checks are risk indicators, not copyright clearance or Displate approval.
 Masters are 1450 x 2030; Displate's minimum is 2900 x 4060 and it rejects manually enlarged images.
-
-
-## V8.1 patch
-This patch hardens AI response parsing and replaces the four-call concept loop with one validated four-concept brainstorm request. See `CHANGELOG.md` and `TEST_REPORT.md` for changes and verification limits.

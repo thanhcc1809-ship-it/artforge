@@ -51,10 +51,8 @@ export const LAYERS = ["trademark", "character", "logo_watermark", "text", "simi
 export const level = (n: number) => (n >= 85 ? "EXCELLENT" : n >= 70 ? "HIGH" : n >= 50 ? "MEDIUM" : "LOW");
 
 /** Parses the model reply; throws rather than inventing missing scores. */
-export function parseReport(input: unknown): Report {
-  const raw = parseJsonPayload(input);
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("AI returned an invalid evaluation report.");
-  const j = raw as Record<string, any>;
+export function parseReport(text: string): Report {
+  const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   let overall = 0;
   const scores: Report["scores"] = {};
   for (const [k, w] of Object.entries(WEIGHTS)) {
@@ -78,79 +76,13 @@ export function approval(r: Report | undefined, final: boolean, confirmed: boole
   if (!confirmed) return "REVIEW_REQUIRED";
   return final ? "UPLOAD_READY" : "READY_FOR_EXTERNAL_UPSCALING";
 }
-export const FIELDS = ["category","subcategory","title","subject","narrative","meaning","symbolism","storytelling","composition","palette","lighting","medium","texture","layers","audience","positioning","originality","headline","secondaryText","typography","textTreatment","visualHierarchy","focalPoint","detailControl","uniquenessHook","prompt","negative"];
+export const FIELDS = ["category","subcategory","title","subject","narrative","meaning","symbolism","storytelling","composition","palette","lighting","medium","texture","layers","audience","positioning","originality","prompt","negative"];
 export type Concept = Record<string, string>;
-
-export function extractModelText(value: unknown, depth = 0): string {
-  if (depth > 6) throw new Error("AI response is nested too deeply. Try again.");
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      try { const found = extractModelText(item, depth + 1); if (found.trim()) return found; } catch { /* try next item */ }
-    }
-  }
-  if (value && typeof value === "object") {
-    const o = value as Record<string, unknown>;
-    for (const key of ["text", "response", "content", "output", "message"]) {
-      if (o[key] !== undefined) {
-        try { const found = extractModelText(o[key], depth + 1); if (found.trim()) return found; } catch { /* try next field */ }
-      }
-    }
-    if (Array.isArray(o.choices)) return extractModelText(o.choices, depth + 1);
-  }
-  if (value && typeof value === "object") return JSON.stringify(value);
-  throw new Error("AI returned an unsupported response type. Expected text or structured JSON.");
-}
-
-/** Accepts plain JSON, fenced JSON, a parsed object, or common provider response envelopes. */
-function parseJsonPayload(input: unknown): unknown {
-  if (input && typeof input === "object") {
-    const o = input as Record<string, unknown>;
-    if (Array.isArray(input)) return input;
-    if (o.concepts !== undefined || o.title !== undefined) return input;
-    return JSON.parse(extractModelText(input));
-  }
-  if (typeof input !== "string") throw new Error("AI concept response was not text or JSON.");
-  const cleaned = input.trim().replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "");
-  try { return JSON.parse(cleaned); } catch {
-    const startArray = cleaned.indexOf("[");
-    const startObject = cleaned.indexOf("{");
-    const start = startArray < 0 ? startObject : startObject < 0 ? startArray : Math.min(startArray, startObject);
-    const end = Math.max(cleaned.lastIndexOf("]"), cleaned.lastIndexOf("}"));
-    if (start < 0 || end <= start) throw new Error("AI did not return valid JSON. Please brainstorm again.");
-    return JSON.parse(cleaned.slice(start, end + 1));
-  }
-}
-
-export function parseConcept(input: unknown): Concept {
-  const raw = parseJsonPayload(input);
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("AI returned an invalid concept object.");
-  const j = raw as Record<string, unknown>;
-  const c: Concept = Object.fromEntries(FIELDS.map(f => [f, typeof j[f] === "string" ? j[f] : j[f] == null ? "" : JSON.stringify(j[f])]));
-  if (!c.title.trim() || c.prompt.trim().length < 30) throw new Error("AI returned an incomplete concept (missing title or detailed image prompt). Please brainstorm again.");
+export function parseConcept(text: string): Concept {
+  const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  const c: Concept = Object.fromEntries(FIELDS.map(f => [f, String(j[f] ?? "")]));
+  if (!c.title || c.prompt.length < 30) throw new Error("Model returned an incomplete concept. Try again.");
   return c;
-}
-
-export function parseConcepts(input: unknown, expected = 4): Concept[] {
-  let raw = parseJsonPayload(input);
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-    const o = raw as Record<string, unknown>;
-    raw = o.concepts ?? o.items ?? o.results ?? o.data ?? raw;
-  }
-  if (!Array.isArray(raw)) {
-    // Gracefully accept a single concept only when explicitly requested.
-    if (expected === 1) return [parseConcept(raw)];
-    throw new Error("AI did not return a list of concepts. Please try again.");
-  }
-  const parsed = raw.map(parseConcept);
-  if (parsed.length !== expected) throw new Error(`AI returned ${parsed.length} concepts; ${expected} are required. Please brainstorm again.`);
-  const titles = new Set<string>();
-  for (const c of parsed) {
-    const key = c.title.trim().toLowerCase();
-    if (titles.has(key)) throw new Error("AI returned duplicate concept titles. Please brainstorm again.");
-    titles.add(key);
-  }
-  return parsed;
 }
 /** Wording novelty (0-100) against earlier prompts. Not a copyright check. */
 export function novelty(p: string, others: string[]) {

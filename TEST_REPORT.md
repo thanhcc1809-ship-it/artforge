@@ -47,18 +47,3 @@ Severity: critical
 fix available via `npm audit fix --force`
 3 vulnerabilities (1 moderate, 2 critical)
 production audit: found 0 vulnerabilities
-
-
-## V8.1 patch verification (2026-12-29)
-### PASS
-- TypeScript/TSX syntax transpilation check: `main.tsx`, `lib.ts`, `netlify/functions/ai.ts`, `test/core.test.ts`.
-- Isolated TypeScript compilation of `src/lib.ts`.
-- Runtime parser checks: four-concept JSON array, fenced JSON, provider `{text: ...}` envelope, evaluation `{content: ...}` envelope, and malformed input rejection.
-- Brainstorm flow changed to one AI request for all four concepts; no partial state is committed until all four validate.
-
-### NOT VERIFIED IN THIS ENVIRONMENT
-- Full `npm test` / Vitest suite and Vite production build: dependency installation (`npm ci`) did not complete in this environment, so the local `vitest` executable was unavailable.
-- Real Cloudflare model response and real image generation: not run.
-- Netlify deploy: not run.
-
-Do not interpret syntax/runtime parser checks as a full production build or a real-provider test. Run `npm ci`, `npm test`, and `npm run build` in the connected project environment before deployment.
